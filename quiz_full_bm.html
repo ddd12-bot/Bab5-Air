@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Kuiz Suara (BM) — Timer • Hint • Muzik • Tema Biru</title>
+<style>
+:root{
+  --bg0:#e6f2ff; --bg1:#d6eaff; --card:#0b3d91; --muted:#bcd3ff;
+  --text:#eaf4ff; --accent:#3b82f6; --success:#10b981; --danger:#ef4444;
+  --glass: rgba(255,255,255,0.06);
+}
+*{box-sizing:border-box}
+body{
+  margin:0; font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+  background: linear-gradient(180deg,var(--bg0),var(--bg1));
+  color:#053061; display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px;
+}
+.container{width:100%; max-width:980px}
+.card{
+  background:linear-gradient(180deg,#0b3d91 0%, #08306f 100%); color:var(--text);
+  border-radius:14px; padding:18px; box-shadow:0 12px 30px rgba(4,20,60,0.35);
+}
+.header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.title{font-size:20px;font-weight:700}
+.controls{display:flex;gap:8px;align-items:center}
+.button{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);padding:8px 12px;border-radius:10px;color:var(--text);cursor:pointer}
+.button.primary{background:linear-gradient(90deg,var(--accent),#1e40af);border:none}
+.small{font-size:12px;color:rgba(255,255,255,0.8)}
+.layout{display:grid;grid-template-columns:1fr 300px;gap:18px}
+@media (max-width:900px){ .layout{grid-template-columns:1fr} }
+.panel{background:rgba(255,255,255,0.03);padding:14px;border-radius:12px}
+.question{font-size:18px;margin-bottom:10px}
+.choices{display:grid;gap:10px}
+.choice{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:10px;background:rgba(255,255,255,0.02);cursor:pointer;border:1px solid rgba(255,255,255,0.03)}
+.choice:hover{transform:translateY(-3px)}
+.feedback{margin-top:10px;font-weight:700;min-height:22px}
+.info{color:var(--muted);font-size:13px;margin-bottom:6px}
+.sidebar .item{margin-bottom:10px}
+.timer{font-weight:800;font-size:18px;color:var(--accent)}
+.hintBox{background:rgba(255,255,255,0.02);padding:10px;border-radius:8px;margin-top:8px}
+.footer{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+.exportBtn{background:transparent;border:1px dashed rgba(255,255,255,0.08);padding:8px;border-radius:8px;color:var(--text);cursor:pointer}
+.hidden{display:none}
+.summary{background:rgba(255,255,255,0.03);padding:12px;border-radius:10px}
+.logo{width:42px;height:42px;border-radius:8px;background:linear-gradient(90deg,var(--accent),#1e40af);display:flex;align-items:center;justify-content:center;font-weight:700;color:white}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card" role="main">
+    <div class="header">
+      <div style="display:flex;gap:12px;align-items:center">
+        <div class="logo">AI</div>
+        <div>
+          <div class="title">Kuiz Suara (Bahasa Melayu)</div>
+          <div class="small">Tema biru • Suara & Pengenalan Suara • Hint untuk setiap soalan</div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="small" id="status">Sedia</div>
+        <button id="btnStart" class="button primary">Mula Kuiz</button>
+        <button id="btnRestart" class="button">Mulakan Semula</button>
+        <button id="btnMusic" class="button">Main Muzik</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div>
+        <div class="panel">
+          <div class="info">Soalan <span id="qNum">0</span> / <span id="qTotal">0</span></div>
+          <div class="question" id="question">Tekan "Mula Kuiz" untuk bermula.</div>
+          <div class="hintBox" id="hintBox"><strong>Petunjuk:</strong> <span id="hintText">—</span></div>
+
+          <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+            <button id="btnVoice" class="button">Jawab Dengan Suara</button>
+            <button id="btnSpeakHint" class="button">Dengar Petunjuk</button>
+            <div class="small">Atau tekan pilihan di bawah.</div>
+          </div>
+
+          <div class="choices" id="choices"></div>
+
+          <div class="feedback" id="feedback"></div>
+        </div>
+
+        <div style="margin-top:12px;display:flex;gap:10px;align-items:center">
+          <div class="panel" style="flex:1">
+            <div class="small">Masa setiap soalan (s)</div>
+            <input id="timeLimit" type="number" value="12" min="3" max="60" style="width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);margin-top:6px">
+            <div style="margin-top:8px" class="small">Skor: <span id="score">0</span></div>
+          </div>
+          <div class="panel" style="width:180px">
+            <div class="small">Masa tinggal</div>
+            <div class="timer" id="timer">-- s</div>
+            <div style="margin-top:8px" class="small">Status: <span id="runStatus">Idle</span></div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="sidebar">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div class="small">Ringkasan</div>
+            <button id="btnExport" class="exportBtn">Eksport CSV</button>
+          </div>
+          <div class="summary" id="endSummary">
+            <div>Belum ada keputusan.</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="footer">
+      <div class="small">Disyorkan: Chrome untuk pengenalan suara.</div>
+      <div class="small">Fail ini berfungsi offline di pelayar anda.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================
+   QUESTION BANK (EDIT HERE)
+   setiap soalan mesti ada: question, choices[], answerLetter (A/B/C/D), hint (string)
+   ============================ */
+const questionBank = [
+  {
+    question: "Berapakah suhu untuk air mendidih?",
+    choices: ["50 darjah Celsius","80 darjah Celsius","100 darjah Celsius","150 darjah Celsius"],
+    answer: "C",
+    hint: "Angka bulat, 3 angka, 1-0-0."
+  },
+  {
+    question: "Proses kerana penyerapan haba?",
+    choices: ["Penyejatan","Pembekuan","Kondensasi","Pemejalan"],
+    answer: "A",
+    hint: "Proses dari cecair ke gas."
+  },
+  {
+    question: "Kondensasi adalah proses gas kepada?",
+    choices: ["Cecair","Pepejal","Gas","Plasma"],
+    answer: "A",
+    hint: "Bentuk cecair — titisan terbentuk."
+  },
+  {
+    question: "Ais menyerap haba akan?",
+    choices: ["Membeku","Melebur","Mendidih","Mengembun"],
+    answer: "B",
+    hint: "Bertukar dari pepejal kepada cecair."
+  },
+  {
+    question: "Titisan awan terlalu berat menyebabkan?",
+    choices: ["Bayu","Kabus","Hujan atau Salji","Pelangi"],
+    answer: "C",
+    hint: "Jenis bentuk presipitasi: air cair atau beku jatuh."
+  }
+];
+/* ============================
+   End question bank
+   ============================ */
+
+let currentIdx = -1;
+let used = [];
+let score = 0;
+let timer = null;
+let timeLeft = 0;
+let results = []; // {q, chosenLetter, chosenText, correct, note}
+
+const qTotalEl = document.getElementById('qTotal');
+const qNumEl = document.getElementById('qNum');
+const questionEl = document.getElementById('question');
+const choicesEl = document.getElementById('choices');
+const feedbackEl = document.getElementById('feedback');
+const hintTextEl = document.getElementById('hintText');
+const scoreEl = document.getElementById('score');
+const timerEl = document.getElementById('timer');
+const statusEl = document.getElementById('status');
+const runStatusEl = document.getElementById('runStatus');
+
+qTotalEl.innerText = questionBank.length;
+
+function speak(text, lang='ms-MY'){
+  if(!('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang;
+  // pick a Malay voice if available
+  const voices = speechSynthesis.getVoices();
+  const v = voices.find(x=>x.lang && x.lang.startsWith('ms')) || voices.find(x=>x.lang && x.lang.startsWith('en')) || voices[0];
+  if(v) u.voice = v;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+  statusEl.innerText = 'Bercakap...';
+  u.onend = ()=> statusEl.innerText = 'Sedia';
+}
+
+/* Voice recognition */
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+function startRecognition(onResult, onEnd){
+  if(!SpeechRecognition){
+    alert('Pelayar anda tidak menyokong SpeechRecognition. Gunakan Chrome.');
+    return;
+  }
+  const r = new SpeechRecognition();
+  r.lang = 'ms-MY';
+  r.interimResults = false;
+  r.maxAlternatives = 1;
+  r.onresult = (ev)=> {
+    const t = ev.results[0][0].transcript.trim();
+    onResult(t);
+  };
+  r.onerror = (ev)=> {
+    console.error('recog error', ev);
+    if(onEnd) onEnd(ev);
+  };
+  r.onend = ()=> {
+    if(onEnd) onEnd();
+  };
+  r.start();
+  statusEl.innerText = 'Mendengar...';
+  return r;
+}
+
+/* background music via WebAudio (soft pad) */
+let audioCtx = null, musicGain = null, musicOsc1=null, musicOsc2=null;
+let musicPlaying = false;
+function initMusic(){
+  if(audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  musicGain = audioCtx.createGain();
+  musicGain.gain.value = 0.02; // very soft
+  musicGain.connect(audioCtx.destination);
+  musicOsc1 = audioCtx.createOscillator(); musicOsc1.type='sine'; musicOsc1.frequency.value = 220;
+  musicOsc2 = audioCtx.createOscillator(); musicOsc2.type='sine'; musicOsc2.frequency.value = 330;
+  musicOsc1.connect(musicGain); musicOsc2.connect(musicGain);
+  musicOsc1.start(); musicOsc2.start();
+  // create slow LFO to vary gain
+  const lfo = audioCtx.createOscillator(); lfo.frequency.value = 0.08;
+  const lfoGain = audioCtx.createGain(); lfoGain.gain.value = 0.01;
+  lfo.connect(lfoGain); lfoGain.connect(musicGain.gain);
+  lfo.start();
+}
+function toggleMusic(){
+  if(!audioCtx) initMusic();
+  if(!musicPlaying){
+    // resume context if suspended
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    musicGain.gain.setTargetAtTime(0.02,audioCtx.currentTime,0.1);
+    document.getElementById('btnMusic').innerText = 'Hentikan Muzik';
+    musicPlaying = true;
+  } else {
+    musicGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.2);
+    document.getElementById('btnMusic').innerText = 'Main Muzik';
+    musicPlaying = false;
+  }
+}
+
+/* UI render question */
+function renderQuestion(){
+  const q = questionBank[currentIdx];
+  questionEl.innerText = q.question;
+  hintTextEl.innerText = q.hint;
+  choicesEl.innerHTML = '';
+  q.choices.forEach((c, i)=>{
+    const letter = String.fromCharCode(65+i);
+    const btn = document.createElement('button');
+    btn.className = 'choice';
+    btn.innerHTML = `<div><strong>${letter}.</strong> ${c}</div><div class="small">Pilih</div>`;
+    btn.onclick = ()=> handleChoice(letter, c);
+    choicesEl.appendChild(btn);
+  });
+  // speak question & short choices prompt
+  speak(q.question + ". Pilih A hingga D. Atau tekan Jawab Dengan Suara untuk bercakap.");
+}
+
+/* pick next question (random without repeat) */
+function nextQuestion(){
+  clearTimer();
+  if(used.length >= questionBank.length){
+    finishQuiz();
+    return;
+  }
+  let idx;
+  do { idx = Math.floor(Math.random()*questionBank.length); } while(used.includes(idx));
+  currentIdx = idx;
+  used.push(currentIdx);
+  qNumEl.innerText = used.length;
+  renderQuestion();
+  startTimer();
+}
+
+/* handle choice click */
+function handleChoice(letter, choiceText){
+  clearTimer();
+  const q = questionBank[currentIdx];
+  const correct = (letter.toUpperCase() === q.answer.toUpperCase());
+  results.push({ q: q.question, chosenLetter: letter, chosenText: choiceText, correct: correct, note: correct ? '' : 'wrong' });
+  if(correct){
+    score++; scoreEl.innerText = score;
+    feedbackEl.innerHTML = `<span style="color: #7fffd4">Betul! +1</span>`;
+    speak('Betul!');
+    setTimeout(()=> nextQuestion(), 900);
+  } else {
+    feedbackEl.innerHTML = `<span style="color: #ffb3b3">Salah. Jawapan betul: ${q.answer} — ${q.choices[q.answer.charCodeAt(0)-65]}</span>`;
+    speak('Salah. Jawapan yang betul akan ditunjukkan.');
+    setTimeout(()=> nextQuestion(), 1600);
+  }
+}
+
+/* voice answer */
+function voiceAnswer(){
+  if(currentIdx === -1){ alert('Mula kuiz dulu.'); return; }
+  startRecognition((text)=>{
+    document.getElementById('status').innerText = 'Anda kata: ' + text;
+    text = text.toLowerCase();
+    // look for letter A/B/C/D in the spoken text
+    const letterMatch = text.match(/\b(a|b|c|d)\b/i);
+    if(letterMatch){
+      const letter = letterMatch[0].toUpperCase();
+      const idx = letter.charCodeAt(0)-65;
+      const choiceText = questionBank[currentIdx].choices[idx];
+      handleChoice(letter, choiceText);
+      return;
+    }
+    // else try to find best matching choice by substring match
+    const choices = questionBank[currentIdx].choices;
+    let found = -1;
+    for(let i=0;i<choices.length;i++){
+      const ch = choices[i].toLowerCase();
+      if(ch.includes(text) || text.includes(ch)) { found = i; break; }
+    }
+    if(found >= 0){
+      const letter = String.fromCharCode(65+found);
+      handleChoice(letter, choices[found]);
+      return;
+    }
+    // fallback: if user speaks the full answer spec (not choice text)
+    const spec = (questionBank[currentIdx].answer || '').toLowerCase();
+    if(text.includes(spec) || spec.includes(text)){
+      const idx = questionBank[currentIdx].answer.charCodeAt(0)-65;
+      const choiceText = questionBank[currentIdx].choices[idx];
+      handleChoice(questionBank[currentIdx].answer, choiceText);
+      return;
+    }
+    // else cannot identify
+    feedbackEl.innerHTML = `<span style="color:#ffd0b3">Tidak dapat kenal pasti jawapan. Sila cuba lagi atau pilih butang.</span>`;
+    speak('Maaf, saya tidak dapat kenal pasti jawapan. Sila cuba lagi.');
+  }, ()=> { document.getElementById('status').innerText = 'Sedia'; });
+}
+
+/* timer functions */
+function startTimer(){
+  const limit = parseInt(document.getElementById('timeLimit').value,10) || 12;
+  timeLeft = limit;
+  timerEl.innerText = timeLeft + ' s';
+  runStatusEl.innerText = 'Berjalan';
+  timer = setInterval(()=>{
+    timeLeft--;
+    timerEl.innerText = timeLeft + ' s';
+    if(timeLeft <= 0){
+      clearTimer();
+      const q = questionBank[currentIdx];
+      results.push({ q: q.question, chosenLetter: null, chosenText: null, correct: false, note: 'timeout' });
+      feedbackEl.innerHTML = `<span style="color:#ffb3b3">Masa tamat! Jawapan tidak diterima.</span>`;
+      speak('Masa tamat!');
+      setTimeout(()=> nextQuestion(), 1200);
+    }
+  }, 1000);
+}
+function clearTimer(){ if(timer){ clearInterval(timer); timer = null; } runStatusEl.innerText = 'Idle'; timerEl.innerText = '-- s'; }
+
+/* start / restart / finish */
+function startQuiz(){
+  score = 0; scoreEl.innerText = score; used = []; results = []; currentIdx = -1;
+  qNumEl.innerText = 0; feedbackEl.innerText = ''; document.getElementById('endSummary').innerHTML = 'Kuiz berjalan...';
+  nextQuestion();
+}
+function restartQuiz(){
+  score = 0; scoreEl.innerText = score; used = []; results = []; currentIdx = -1;
+  qNumEl.innerText = 0; feedbackEl.innerText = ''; document.getElementById('endSummary').innerHTML = 'Kuiz dimulakan semula.';
+  speak('Mengulangi kuiz.');
+  setTimeout(()=> nextQuestion(), 600);
+}
+function finishQuiz(){
+  clearTimer();
+  questionEl.innerText = 'Kuiz selesai!';
+  choicesEl.innerHTML = '';
+  feedbackEl.innerText = '';
+  const total = questionBank.length;
+  const pct = Math.round((score/total)*100);
+  const summaryHtml = `
+    <div><strong>Keputusan:</strong></div>
+    <div>Betul: ${score} / ${total} (${pct}%)</div>
+    <div style="margin-top:8px">Tekan Eksport CSV untuk simpan keputusan.</div>
+  `;
+  document.getElementById('endSummary').innerHTML = summaryHtml;
+  speak(`Kuiz selesai. Anda mendapat ${score} daripada ${total} soalan.`);
+}
+
+/* export CSV */
+function exportCSV(){
+  if(results.length === 0){ alert('Tiada keputusan untuk dieksport.'); return; }
+  const rows = [['Soalan','Pilihan','Teks Pilihan','Betul','Nota']];
+  results.forEach(r=> rows.push([r.q, r.chosenLetter||'', r.chosenText||'', r.correct ? 'Ya' : 'Tidak', r.note||'']));
+  rows.push([]);
+  rows.push(['Skor', `${score}/${questionBank.length}`]);
+  const csv = rows.map(r => r.map(c => `"${(c||'').toString().replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'kuiz_keputusan.csv'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* button wiring */
+document.getElementById('btnStart').addEventListener('click', startQuiz);
+document.getElementById('btnRestart').addEventListener('click', restartQuiz);
+document.getElementById('btnVoice').addEventListener('click', ()=> {
+  if(currentIdx === -1){ alert('Mula kuiz dahulu.'); return; }
+  voiceAnswer();
+});
+document.getElementById('btnSpeakHint').addEventListener('click', ()=> {
+  if(currentIdx === -1){ alert('Mula kuiz dahulu.'); return; }
+  const h = questionBank[currentIdx].hint || 'Tiada petunjuk';
+  speak('Petunjuk: ' + h);
+});
+document.getElementById('btnExport').addEventListener('click', exportCSV);
+document.getElementById('btnMusic').addEventListener('click', ()=> {
+  // user gesture to start audio context
+  if(!audioCtx) initMusic();
+  toggleMusic();
+});
+
+/* when quiz finishes */
+function checkFinish(){
+  if(used.length >= questionBank.length){ finishQuiz(); }
+}
+
+/* modify nextQuestion to check finish after push */
+const originalNext = nextQuestion;
+nextQuestion = function(){
+  clearTimer();
+  if(used.length >= questionBank.length){
+    finishQuiz();
+    return;
+  }
+  let idx;
+  do { idx = Math.floor(Math.random()*questionBank.length); } while(used.includes(idx));
+  currentIdx = idx;
+  used.push(currentIdx);
+  qNumEl.innerText = used.length;
+  renderQuestion();
+  startTimer();
+  checkFinish();
+}
+
+/* ensure speechSynthesis voices loaded for selection */
+if (typeof speechSynthesis !== 'undefined') {
+  speechSynthesis.onvoiceschanged = function(){ /* no-op, keeps voices loaded */ };
+}
+</script>
+</body>
+</html>
